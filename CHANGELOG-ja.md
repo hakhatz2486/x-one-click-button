@@ -5,7 +5,7 @@
 形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) を参考にし、
 バージョン番号は [Semantic Versioning](https://semver.org/lang/ja/) に準拠します。
 
-## [1.3.0] - 2026-10-28
+## [1.3.0] - 2026-12-15
 
 ### Added
 
@@ -14,6 +14,10 @@
 ### Changed
 
 - 新UIのフォロワー一覧では各行に三点メニューがないため、`Unfollow` / `Block` ボタンを表示しないよう変更
+
+### Fixed
+
+- XがGrokボタンをアクションバーへ移したことで、旧UIで👎️(低評価)ボタンがポストのヘッダーの上に表示されていた問題を修正
 
 ## [1.2.1] - 2026-09-20
 

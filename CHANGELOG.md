@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [1.3.0] - 2026-10-28
+## [1.3.0] - 2026-12-15
 
 ### Added
 
@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - In the new UI, the `Unfollow` / `Block` buttons are no longer shown on the follower list because its rows no longer have a "..." menu
+
+### Fixed
+
+- Fixed the 👎️ (Not interested) button being placed above the post header in the old UI after X moved the Grok button to the action bar
 
 ## [1.2.1] - 2026-09-20
 
