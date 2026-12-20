@@ -48,13 +48,19 @@ action (block, mute, unfollow-from-followers-list, remove-follower, not-interest
   - A post is an `article` without `data-testid` that contains
     `button[data-slot="xds-menu-trigger"][aria-haspopup="menu"]`; the first such button in DOM order is
     the header "..." menu (repost/share are later), and the Grok button is the other
-    `button[data-slot="xds-button"]` in the same parent.
+    `button[data-slot="xds-button"]` in the same parent. A repost is an outer `article` (with the
+    "reposted" header) wrapping the real post's `article`, so only articles whose first menu trigger's
+    `closest("article")` is themselves count as posts; otherwise buttons are inserted twice.
   - Confirmation dialogs are `[role="dialog"][data-slot="xds-modal-surface"]` with Cancel then Confirm,
     so `clickAndConfirm` waits for a new dialog and clicks its last `xds-button`.
-  - List rows are `li[data-index]` under an element whose `id` is `urt:following:<handle>` /
-    `urt:followers:<handle>`. Rows have no "..." menu, so on the new UI only the following list gets an
-    `Unfollow` button (via the native `button[aria-haspopup="dialog"]`); follower-list buttons are
-    intentionally not shown.
+  - The sidebar account menu is not inside `header` (the `header` avatar button is a hidden mobile-width
+    element without `aria-haspopup`), so `getCurrentUserHandle` takes the first
+    `button[aria-haspopup="menu"] img[alt^="@"]` outside any `article`.
+  - List rows are `main section li[data-index]` with no identifying id (the former
+    `urt:following:<handle>` id is gone as of 2026-12), so the list type comes from `location.pathname`.
+    Following-list rows have no "..." menu, only the native `button[aria-haspopup="dialog"]` inside an
+    `inline-grid` wrapper; follower-list rows have a "..." (`xds-menu-trigger`) menu with
+    "このフォロワーを削除" and Block. Ads and the "Following" home tab have no "このポストに興味がない" item.
 - **`ACTION_CONFIG`** is the single source of truth per action: the Japanese/English keywords to match
   in `[role="menuitem"]` text, keywords that must be *excluded* (to avoid matching the inverse action,
   e.g. "Unblock" containing "Block"), whether X shows a confirmation dialog for it, and
@@ -88,9 +94,12 @@ action (block, mute, unfollow-from-followers-list, remove-follower, not-interest
      `location.pathname` (`following` vs `followers` vs other list pages), since the "following" list
      has a different native control than everywhere else, and existing buttons from a prior SPA
      navigation must be detected and swapped when the page type changes without a full reload.
-  3. New-UI following list rows (`[id^="urt:following:"] li[data-index]`): adds `Unfollow` before the
-     native button. Because the list is virtualized and `li` elements are reused, the guard is the
-     presence of `.custom-btn-unfollow` rather than the attribute.
+  3. New-UI following/follower list rows (`main section li[data-index]`, only when the path ends in
+     `following` or `followers`): on the following list, adds `Unfollow` next to the native button's
+     `inline-grid` wrapper (inserting inside the grid stacks it vertically); on the follower list, adds
+     `Unfollow` (remove follower) and `Block` before the row's "..." menu. The guard is the presence of
+     the custom button rather than the attribute; as of 2026-12 the virtualized list recreates `li`
+     elements instead of reusing them, but the guard is kept in case that changes.
 - The `data-custom-action-added` attribute is the reprocessing guard (per tweet/cell) and also doubles
   as the marker `createActionButton`/`createIconActionButton` walk up to when fading out the
   completed container on success.

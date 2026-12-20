@@ -487,8 +487,13 @@
             ...document.querySelectorAll(
                 "article:not([data-testid]):not([data-custom-action-added])",
             ),
-        ].filter((article) =>
-            article.querySelector(NEW_UI_MENU_BUTTON_SELECTOR),
+        ].filter(
+            // リポストは「リポストしました」の見出しを持つ外側のarticleが本体のarticleを包む二重構造で、外側の最初の三点メニューは本体のものになる。
+            // 外側も対象にすると同じ三点メニューの前にボタンが2組入るため、最初の三点メニューが自分自身に属するarticleだけを対象にする。
+            (article) =>
+                article
+                    .querySelector(NEW_UI_MENU_BUTTON_SELECTOR)
+                    ?.closest("article") === article,
         );
         return [...oldPosts, ...newPosts];
     }
@@ -574,10 +579,13 @@
             return handleSpan ? handleSpan.textContent.trim().slice(1) : null;
         }
 
-        // 新UIのアカウントメニューはaria-labelが表示言語に依存するため、サイドバー内でアバター画像(alt="@ハンドル")を持つメニューボタンとして探す。
-        const avatar = document.querySelector(
-            'header button[aria-haspopup="menu"] img[alt^="@"]',
-        );
+        // 新UIのアカウントメニューはaria-labelが表示言語に依存するため、ポストの外でアバター画像(alt="@ハンドル")を持つメニューボタンとして探す。
+        // サイドバーはheader要素の外にある。header内にもアバター付きのボタンがあるが、それはモバイル幅用の非表示要素でaria-haspopupを持たない。
+        const avatar = [
+            ...document.querySelectorAll(
+                'button[aria-haspopup="menu"] img[alt^="@"]',
+            ),
+        ].find((img) => !img.closest("article"));
         return avatar ? avatar.getAttribute("alt").slice(1) : null;
     }
 
@@ -780,30 +788,76 @@
             targetContainer.insertBefore(unfollowBtn, blockBtn);
         });
 
-        // 3. 新UIのフォロー中一覧に対する処理
-        // 新UIのセルは三点メニューを持たないため、フォロワー一覧等ではフォロワー削除・ブロックを実行できず、標準の解除ボタンがあるフォロー中一覧だけを対象にする。
-        // リストの親要素のidが "urt:following:<ハンドル>" となるため、URLではなくidで一覧の種類を判定する。
-        const newUiFollowingCells = document.querySelectorAll(
-            '[id^="urt:following:"] li[data-index]',
-        );
-        newUiFollowingCells.forEach((cell) => {
-            // 仮想リストでliが再利用されても属性は残るため、属性ではなくボタンの有無で処理済みかを判定する。
-            if (cell.querySelector(".custom-btn-unfollow")) return;
+        // 3. 新UIのフォロー中・フォロワー一覧に対する処理
+        // 新UIの一覧にはdata-testidも一覧の種類を示すidもない(以前あった "urt:following:<ハンドル>" のidは2026年12月時点で消えた)ため、旧UIと同じくURLで判定する。
+        const newUiListCells =
+            isFollowingPage || isFollowersPage
+                ? document.querySelectorAll("main section li[data-index]")
+                : [];
+        newUiListCells.forEach((cell) => {
+            // 一覧以外のliや旧UIのセルを誤って対象にしないよう、ポストや旧UIのセルを含むliは除外する。
+            if (cell.querySelector('article, [data-testid="UserCell"]')) {
+                return;
+            }
 
-            const nativeUnfollowBtn = getNativeUnfollowButton(cell);
-            if (!nativeUnfollowBtn?.parentElement) return;
+            // SPA遷移で別の一覧用のボタンが残っていた場合に備え、今の一覧に合わないボタンを取り除く。
+            const staleSelector = isFollowingPage
+                ? ".custom-btn-removeFollower, .custom-btn-block"
+                : ".custom-btn-unfollow";
+            cell.querySelectorAll(staleSelector).forEach((button) =>
+                button.remove(),
+            );
+
+            if (isFollowingPage) {
+                // フォロー中一覧の行には三点メニューがないため、標準の解除ボタンを使う。
+                if (cell.querySelector(".custom-btn-unfollow")) return;
+
+                // 標準ボタンの親はボタンと別のspanを同じセルに重ねるinline-gridで、中に入れると縦に積まれるため、その外側の横並びの行に入れる。
+                const nativeUnfollowWrapper =
+                    getNativeUnfollowButton(cell)?.parentElement;
+                if (!nativeUnfollowWrapper?.parentElement) return;
+
+                cell.setAttribute("data-custom-action-added", "true");
+
+                const unfollowBtn = createActionButton(
+                    "Unfollow",
+                    "unfollow",
+                    () => executeUnfollowButton(cell),
+                );
+                // 行はjustify-between(左に名前、右に標準ボタン)のため、左の余白をautoにして標準ボタンの隣へ寄せ、間隔は行のgapに任せる。
+                unfollowBtn.style.marginLeft = "auto";
+                unfollowBtn.style.marginRight = "0";
+                nativeUnfollowWrapper.parentElement.insertBefore(
+                    unfollowBtn,
+                    nativeUnfollowWrapper,
+                );
+                return;
+            }
+
+            // フォロワー一覧の行には「もっと見る」メニューがあり、フォロワー削除とブロックを含む。
+            if (cell.querySelector(".custom-btn-removeFollower")) return;
+
+            const getMenuButton = () =>
+                cell.querySelector(NEW_UI_MENU_BUTTON_SELECTOR);
+            const menuBtn = getMenuButton();
+            if (!menuBtn?.parentElement) return;
 
             cell.setAttribute("data-custom-action-added", "true");
 
-            const unfollowBtn = createActionButton(
+            const blockBtn = createActionButton("Block", "block", () =>
+                executeCurrentMenuAction(getMenuButton, "block"),
+            );
+            const removeFollowerBtn = createActionButton(
                 "Unfollow",
-                "unfollow",
-                () => executeUnfollowButton(cell),
+                "removeFollower",
+                () =>
+                    executeCurrentMenuAction(
+                        getMenuButton,
+                        "removeFollower",
+                    ),
             );
-            nativeUnfollowBtn.parentElement.insertBefore(
-                unfollowBtn,
-                nativeUnfollowBtn,
-            );
+            menuBtn.parentElement.insertBefore(blockBtn, menuBtn);
+            menuBtn.parentElement.insertBefore(removeFollowerBtn, blockBtn);
         });
     }
 
