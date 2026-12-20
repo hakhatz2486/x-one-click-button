@@ -89,6 +89,8 @@
         unfollow: {
             keywords: ["フォロー解除", "unfollow", "フォローを解除"],
             needsConfirm: true,
+            // 誤ってフォロー解除したときにすぐ標準のフォローボタンで戻せるよう、成功後も対象を半透明・操作不可にしない。
+            keepTargetInteractive: true,
             hoverColor: "rgb(255, 173, 31)", // オレンジ系
             hoverBg: "rgba(255, 173, 31, 0.1)",
         },
@@ -247,8 +249,43 @@
         }
     }
 
+    // フォロー解除したセルで、標準のフォローボタンからフォローし直されたら解決する
+    function waitForRefollow(cell) {
+        return new Promise((resolve) => {
+            // 確定ダイアログを押した直後は標準ボタンがまだ解除ボタンのままのことがあるため、一度消えたのを見届けてから再出現を待つ。
+            let unfollowed = false;
+            const check = () => {
+                const isFollowing = Boolean(getNativeUnfollowButton(cell));
+                if (!unfollowed) {
+                    unfollowed = !isFollowing;
+                    return;
+                }
+                if (isFollowing) {
+                    observer.disconnect();
+                    resolve();
+                }
+            };
+            // 旧UIはdata-testidが-unfollowと-followで、新UIはaria-haspopupの有無で切り替わるため、要素の差し替えに加えて両属性の変化も監視する。
+            // スクロールでセルが破棄された場合は通知が来ないだけで、監視はセルと一緒に回収される。
+            const observer = new MutationObserver(check);
+            observer.observe(cell, {
+                attributes: true,
+                attributeFilter: ["aria-haspopup", "data-testid"],
+                childList: true,
+                subtree: true,
+            });
+            check();
+        });
+    }
+
     // カスタムボタンを生成するヘルパー関数
-    function createActionButton(text, actionType, onClick) {
+    // waitForResetを渡すと、成功後にそのPromiseが解決した時点でボタンを押す前の状態に戻す。
+    function createActionButton(
+        text,
+        actionType,
+        onClick,
+        { waitForReset } = {},
+    ) {
         const config = ACTION_CONFIG[actionType];
         const btn = document.createElement("button");
         btn.type = "button";
@@ -323,6 +360,7 @@
                     btn.style.backgroundColor = config.hoverBg;
 
                     // 処理対象のコンテナ(ツイートまたはユーザーセル)を半透明に
+                    // keepTargetInteractiveでもtargetElは求める。finallyで対象内のカスタムボタンを無効のまま残し、Doneの再クリックで失敗表示になるのを防ぐため。
                     targetEl = parent;
                     while (
                         targetEl &&
@@ -330,10 +368,20 @@
                     ) {
                         targetEl = targetEl.parentElement;
                     }
-                    if (targetEl) {
+                    if (targetEl && !config.keepTargetInteractive) {
                         targetEl.style.opacity = "0.3";
                         targetEl.style.pointerEvents = "none";
                     }
+
+                    waitForReset?.().then(() => {
+                        // 別の操作の実行中は全カスタムボタンを無効にしているため、それに合わせる。
+                        btn.disabled = actionInProgress;
+                        btn.textContent = text;
+                        btn.style.opacity = "0.6";
+                        btn.style.backgroundColor = "transparent";
+                        btn.style.color = "inherit";
+                        btn.style.borderColor = "currentColor";
+                    });
                 } else {
                     btn.textContent = "Failed";
                     btn.style.opacity = "1";
@@ -715,6 +763,7 @@
                     "Unfollow",
                     "unfollow",
                     () => executeUnfollowButton(cell),
+                    { waitForReset: () => waitForRefollow(cell) },
                 );
 
                 targetContainer.style.setProperty(
@@ -823,6 +872,7 @@
                     "Unfollow",
                     "unfollow",
                     () => executeUnfollowButton(cell),
+                    { waitForReset: () => waitForRefollow(cell) },
                 );
                 // 行はjustify-between(左に名前、右に標準ボタン)のため、左の余白をautoにして標準ボタンの隣へ寄せ、間隔は行のgapに任せる。
                 unfollowBtn.style.marginLeft = "auto";

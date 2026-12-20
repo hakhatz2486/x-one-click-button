@@ -63,8 +63,9 @@ action (block, mute, unfollow-from-followers-list, remove-follower, not-interest
     "このフォロワーを削除" and Block. Ads and the "Following" home tab have no "このポストに興味がない" item.
 - **`ACTION_CONFIG`** is the single source of truth per action: the Japanese/English keywords to match
   in `[role="menuitem"]` text, keywords that must be *excluded* (to avoid matching the inverse action,
-  e.g. "Unblock" containing "Block"), whether X shows a confirmation dialog for it, and
-  the hover colors used by the injected buttons. Adding a new menu-driven action starts here.
+  e.g. "Unblock" containing "Block"), whether X shows a confirmation dialog for it,
+  `keepTargetInteractive` (skip the success fade-out so the row stays clickable; set for `unfollow` so the
+  user can re-follow right away), and the hover colors used by the injected buttons. Adding a new menu-driven action starts here.
   The menu itself is still `[role="menu"]`/`[role="menuitem"]` with the same wording in both UIs.
 - **`executeAction(menuBtn, actionType)`** clicks `menuBtn`, waits for a *newly opened* `[role="menu"]`
   via `waitForNewElement` (which diffs against elements already visible before the click, so stale
@@ -82,6 +83,10 @@ action (block, mute, unfollow-from-followers-list, remove-follower, not-interest
   icons, currently used only for "Not interested"). Both mark themselves `custom-btn-<actionType>` and
   the global `actionInProgress` flag plus a `document.querySelectorAll('button[class^="custom-btn-"]')`
   disable-all-during-action guard is shared across variants to prevent concurrent actions.
+  `createActionButton` takes an optional `{ waitForReset }`; when its promise resolves after a success,
+  the button returns from "Done" to its initial state. The following-list `Unfollow` passes
+  `waitForRefollow(cell)`, which waits for the native unfollow button to disappear and then reappear
+  (the user re-followed via X's own button).
 - **`addActionButtons()`** is the injection entry point, called on initial load and re-scheduled (via
   `requestAnimationFrame`, deduped by `addButtonsScheduled`) whenever a `MutationObserver` on
   `document.body` sees added nodes. It has three independent sections:
