@@ -5,6 +5,23 @@
 形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) を参考にし、
 バージョン番号は [Semantic Versioning](https://semver.org/lang/ja/) に準拠します。
 
+## [1.4.0] - 2026-12-20
+
+### Added
+
+- 新UIのフォロワー一覧に `Unfollow`(フォロワー削除) / `Block` ボタンを追加(Xが各行に三点メニューを追加したため)
+- フォロー中一覧で `Unfollow` した後、標準のボタンでフォローし直すと `Unfollow` ボタンが `Done` から元に戻る機能を追加
+
+### Changed
+
+- フォロー中一覧で `Unfollow` した行を半透明・操作不可にせず、すぐにフォローし直せるよう変更
+
+### Fixed
+
+- 新UIで自分のポストに `Delete` ではなく `Mute` / `Block` が表示されていた問題を修正
+- 新UIのリポストでボタンが2組表示されていた問題を修正
+- 新UIのフォロー中一覧で `Unfollow` ボタンが表示されなくなっていた問題を修正
+
 ## [1.3.0] - 2026-12-15
 
 ### Added

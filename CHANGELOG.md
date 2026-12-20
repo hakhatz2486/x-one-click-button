@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-20
+
+### Added
+
+- Added `Unfollow` (remove follower) / `Block` buttons to the follower list in the new UI, now that X has added a "..." menu to each row
+- After you `Unfollow` someone on the following list and follow them again with X's own button, the `Unfollow` button now changes back from `Done`
+
+### Changed
+
+- Rows you `Unfollow` on the following list are no longer faded out and disabled, so you can follow them again right away
+
+### Fixed
+
+- Fixed your own posts showing `Mute` / `Block` instead of `Delete` in the new UI
+- Fixed reposts showing two sets of buttons in the new UI
+- Fixed the `Unfollow` button no longer appearing on the following list in the new UI
+
 ## [1.3.0] - 2026-12-15
 
 ### Added
